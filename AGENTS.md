@@ -22,3 +22,4 @@
 
 - Store per-month report display settings in report data and preserve them through validation and immutable publication so client reports never read draft preferences.
 - Build marketing trend values from the same monthly summary sources, with quote stats fetched per period; keep missing months as gaps and never combine currencies or campaign subtotals.
+- Export marketing PDFs from the same published report UI in a browser-only offscreen layout, embedding bounded image strips into one proportional page to avoid canvas limits and draft leakage.

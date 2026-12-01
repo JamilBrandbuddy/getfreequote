@@ -12,6 +12,7 @@ import { listPublishedReports, listReportDrafts, createReport, getQuoteStatsForM
 import { MONTHS, periodLabel, normalizeReportData, reportTrendValues, type ReportData } from "@/lib/marketing-report";
 import { MarketingTrendCharts } from "@/components/admin/MarketingTrendCharts";
 import { MarketingReportView } from "@/components/admin/MarketingReportView";
+import { ReportPdfExport } from "@/components/admin/ReportPdfExport";
 
 export const Route = createFileRoute("/admin/performance/")({
   ssr: false,
@@ -71,6 +72,11 @@ function Performance() {
     const values = reportTrendValues(normalizeReportData(period.report.data), trendStats[i]?.data);
     return { label: period.label, ...values, spend: period.report.currency === chartCurrency ? values.spend : null };
   });
+  const reportBody = current ? <div className="mt-4">{current.change_note && <p className="mb-4 text-sm"><span className="font-medium">Update note:</span> {current.change_note}</p>}
+    <MarketingReportView data={normalizeReportData(current.data)} currency={current.currency} highlights={current.highlights} quoteStats={stats.data ?? null}
+      prev={prev ? { data: normalizeReportData(prev.data) as ReportData, quoteStats: prevStats.data ?? null } : null} />
+    {normalizeReportData(current.data).showComparison !== false && !prev && <p className="mt-4 text-xs text-muted-foreground">No published report for {periodLabel(pp.y, pp.m)}, so month-over-month changes are not shown.</p>}</div> : null;
+  const exportLoading = !stats.data || stats.isFetching || (Boolean(prev) && prevStats.isFetching) || trendStats.some(q => q.isFetching);
 
   return <main className="min-h-screen bg-muted/40 px-4 py-8 sm:px-8"><div className="mx-auto max-w-[1380px]">
     <AdminBackNav />
@@ -99,16 +105,21 @@ function Performance() {
           <span className="ml-auto text-xs text-muted-foreground">Updated {new Date(r.updated_at).toLocaleString("en-CA")} {r.updated_by_email ? `by ${r.updated_by_email}` : ""}</span></li>)}</ul>}
       </section>}
 
+      {current && <div className="mt-6"><ReportPdfExport key={`${current.id}-${year}-${month}-${current.version}`} title={`${periodLabel(year, month)} Marketing Report — Riverbend Autoglass`}
+        filename={`Riverbend-Marketing-Report-${year}-${String(month).padStart(2, "0")}.pdf`} disabled={exportLoading}>
+        <h1 className="text-2xl font-semibold">Riverbend Autoglass Inc.</h1>
+        <h2 className="mt-2 text-xl font-semibold">{periodLabel(year, month)} — Marketing Performance</h2>
+        <p className="mt-1 text-xs text-muted-foreground">Published version {current.version} · Prepared by BrandBuddy</p>
+        <MarketingTrendCharts points={points} currency={chartCurrency} />
+        {reportBody}
+      </ReportPdfExport></div>}
       <MarketingTrendCharts points={points} currency={chartCurrency} />
 
       <section className="mt-8">
         <div className="flex flex-wrap items-baseline gap-3"><h2 className="text-xl font-semibold">{periodLabel(year, month)} — published report</h2>
           {current && <span className="text-xs text-muted-foreground">Version {current.version} · published {new Date(current.published_at).toLocaleString("en-CA")}{current.versionCount > 1 ? " · figures updated after first publication" : ""}</span>}</div>
         {published.isPending ? <p className="mt-4">Loading…</p> : !current ? <p className="mt-4 rounded-xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">No published report for this month yet.</p> :
-          <div className="mt-4">{current.change_note && <p className="mb-4 text-sm"><span className="font-medium">Update note:</span> {current.change_note}</p>}
-            <MarketingReportView data={normalizeReportData(current.data)} currency={current.currency} highlights={current.highlights} quoteStats={stats.data ?? null}
-              prev={prev ? { data: normalizeReportData(prev.data) as ReportData, quoteStats: prevStats.data ?? null } : null} />
-            {normalizeReportData(current.data).showComparison !== false && !prev && <p className="mt-4 text-xs text-muted-foreground">No published report for {periodLabel(pp.y, pp.m)}, so month-over-month changes are not shown.</p>}</div>}
+          reportBody}
       </section>
     </>}
   </div></main>;

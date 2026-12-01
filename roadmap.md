@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Add single long-page PDF export of selected published report; desktop/mobile sample downloads and PDF render verified, including charts.
+- [ ] Verify PDF export on a real published report — requester has no matching auth account; requires signed-in report access.
 - [x] Add Google Ads Cost per call and manually entered Conversion per click percentage; verify report output.
 - [x] Phase 7 bulk email campaigns (composer, templates, signatures, recipients, test, send)
 - [x] Business address + review/social links in email settings and default signature

@@ -4,6 +4,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Offscreen report export uses a consistent desktop canvas on every device. */
+.report-pdf-stage { position: fixed; left: -20000px; top: 0; width: 1280px; pointer-events: none; }
+.report-pdf-content { width: 1280px; }
+.report-pdf-content .overflow-x-auto { overflow: visible; }
+.report-pdf-content table { table-layout: fixed; }
+.report-pdf-content th, .report-pdf-content td { white-space: normal; overflow-wrap: anywhere; }
+
 /*
  * Design system definition.
  *
