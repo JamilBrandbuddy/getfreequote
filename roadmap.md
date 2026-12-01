@@ -3,3 +3,6 @@
 - [x] Phase 7 bulk email campaigns (composer, templates, signatures, recipients, test, send)
 - [x] Business address + review/social links in email settings and default signature
 - [ ] Marketing email service + key — waiting on user (Resend assumed)
+- [x] Add per-month comparison on/off control saved with report versions (validation and ON/OFF sample checks pass).
+- [x] Replace bulky marketing charts with Leads & Calls and Ad Spend vs Leads charts; desktop/mobile samples verified.
+- [ ] Verify save/publish/readback with a Marketing account — test user has no report permissions; no role-write tool available.

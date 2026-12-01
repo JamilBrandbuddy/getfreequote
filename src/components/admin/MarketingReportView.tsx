@@ -1,4 +1,4 @@
-import { SECTIONS, META_CAMPAIGN_METRICS, GOOGLE_CAMPAIGN_METRICS, formatMetric, googleDerived, momChange, quoteConversionRate, sumRows, breakdownIssue, isNum, filledColumns, callSummary, type ReportData, type QuoteStats, type CampaignRow, type MetricDef } from "@/lib/marketing-report";
+import { SECTIONS, META_CAMPAIGN_METRICS, GOOGLE_CAMPAIGN_METRICS, formatMetric, googleDerived, momChange, quoteConversionRate, sumRows, breakdownIssue, isNum, filledColumns, callSummary, comparisonReport, type ReportData, type QuoteStats, type CampaignRow, type MetricDef } from "@/lib/marketing-report";
 
 interface Props { data: ReportData; currency: string; highlights: string; quoteStats?: QuoteStats | null; prev?: { data: ReportData; quoteStats?: QuoteStats | null } | null }
 
@@ -33,7 +33,8 @@ function CampaignTable({ rows, metrics, currency, google }: { rows: CampaignRow[
   </div>;
 }
 
-export function MarketingReportView({ data, currency, highlights, quoteStats, prev }: Props) {
+export function MarketingReportView({ data, currency, highlights, quoteStats, prev: suppliedPrev }: Props) {
+  const prev = comparisonReport(data, suppliedPrev);
   const s = (k: string) => data.sections[k]?.values ?? {};
   const p = (k: string) => prev?.data.sections[k]?.values;
   const rate = quoteStats ? quoteConversionRate(quoteStats) : null;

@@ -1,9 +1,35 @@
 import { describe, it, expect } from "vitest";
-import { sumRows, googleDerived, breakdownIssue, quoteConversionRate, formatMetric, momChange, normalizeReportData, filledColumns, callSummary, META_CAMPAIGN_METRICS, SECTIONS, type CampaignRow } from "./marketing-report";
+import { sumRows, googleDerived, breakdownIssue, quoteConversionRate, formatMetric, momChange, normalizeReportData, filledColumns, callSummary, comparisonReport, reportTrendValues, META_CAMPAIGN_METRICS, SECTIONS, type CampaignRow } from "./marketing-report";
+
+import { reportDataSchema } from "./marketing-report.schema";
 
 const row = (values: CampaignRow["values"]): CampaignRow => ({ id: "x", name: "c", sub: "", kind: "", notes: "", values });
 
 describe("marketing report", () => {
+  it("keeps ON comparisons for that month through save validation", () => {
+    const data = normalizeReportData(reportDataSchema.parse(normalizeReportData({ showComparison: true })));
+    expect(comparisonReport(data, { submissions: 100 })).toEqual({ submissions: 100 });
+  });
+  it("keeps OFF comparisons for that month through save validation", () => {
+    const data = normalizeReportData(reportDataSchema.parse(normalizeReportData({ showComparison: false })));
+    expect(data.showComparison).toBe(false);
+    expect(comparisonReport(data, { submissions: 100 })).toBeNull();
+    expect(normalizeReportData({ showComparison: true }).showComparison).toBe(true);
+  });
+  it("preserves existing reports' comparison default", () => {
+    expect(reportDataSchema.parse(normalizeReportData({})).showComparison).toBe(true);
+  });
+  it("charts use summary leads, three call sources and monthly Meta plus Google spend", () => {
+    const data = normalizeReportData({ sections: {
+      booking: { values: { bookings: 5, completed: 3 } }, contact: { values: { inquiries: 4 } },
+      calls: { values: { tracked: 12 } }, gbp: { values: { calls: 8 } },
+      meta: { values: { spend: 150, leads: 90 } }, gads: { values: { spend: 250, calls: 5 } },
+    }, metaCampaigns: [row({ spend: 150, leads: 90 })] });
+    expect(reportTrendValues(data, { submissions: 20, spam: 0, uniqueCustomers: 19, converted: 1, notConverted: 1, pending: 18 })).toEqual({ leads: 29, calls: 25, spend: 400 });
+  });
+  it("chart gaps do not treat missing lead or spend figures as zero", () => {
+    expect(reportTrendValues(normalizeReportData(null), null)).toEqual({ leads: null, calls: null, spend: null });
+  });
   it("adds website, Business Profile and Google Ads calls only once", () => {
     const data = normalizeReportData({ sections: {
       calls: { values: { tracked: 12, qualified: 7 } },

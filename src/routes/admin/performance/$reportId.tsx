@@ -6,13 +6,14 @@ import { useEffect, useId, useState } from "react";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { getReportDraft, saveReportDraft, publishReport, deleteReportDraft, getQuoteStatsForMonth } from "@/lib/marketing-reports.functions";
+import { getReportDraft, saveReportDraft, publishReport, deleteReportDraft, getQuoteStatsForMonth, listPublishedReports } from "@/lib/marketing-reports.functions";
 import { SECTIONS, META_CAMPAIGN_METRICS, GOOGLE_CAMPAIGN_METRICS, normalizeReportData, periodLabel, breakdownIssue, type ReportData, type MetricValue, type MetricDef, type CampaignRow } from "@/lib/marketing-report";
 import { MarketingReportView } from "@/components/admin/MarketingReportView";
 
@@ -69,6 +70,8 @@ function Editor() {
   const { reportId } = Route.useParams();
   const navigate = useNavigate();
   const cache = useQueryClient();
+  const publishedFn = useServerFn(listPublishedReports);
+  const published = useQuery({ queryKey: ["mkt-published"], queryFn: () => publishedFn({}) });
   const getFn = useServerFn(getReportDraft); const saveFn = useServerFn(saveReportDraft);
   const publishFn = useServerFn(publishReport); const deleteFn = useServerFn(deleteReportDraft); const statsFn = useServerFn(getQuoteStatsForMonth);
   const q = useQuery({ queryKey: ["mkt-report", reportId], queryFn: () => getFn({ data: { id: reportId } }), retry: false });
@@ -80,10 +83,16 @@ function Editor() {
   const [note, setNote] = useState("");
   useEffect(() => { if (q.data && !data) { setData(normalizeReportData(q.data.report.data)); setCurrency(q.data.report.currency === "USD" ? "USD" : "CAD"); setHighlights(q.data.report.highlights); } }, [q.data, data]);
   const r = q.data?.report;
-  const stats = useQuery({ queryKey: ["mkt-stats", r?.period_year, r?.period_month], queryFn: () => statsFn({ data: { year: r!.period_year, month: r!.period_month } }), enabled: !!r });
+  const stats = useQuery({ queryKey: ["mkt-stats", r?.period_year, r?.period_month], queryFn: () => { if (!r) throw new Error("Report not loaded"); return statsFn({ data: { year: r.period_year, month: r.period_month } }); }, enabled: !!r });
+  const previous = r ? { year: r.period_month === 1 ? r.period_year - 1 : r.period_year, month: r.period_month === 1 ? 12 : r.period_month - 1 } : null;
+  const previousReport = published.data?.find(v => v.period_year === previous?.year && v.period_month === previous?.month);
+  const prevStats = useQuery({ queryKey: ["mkt-stats", previous?.year, previous?.month], queryFn: () => {
+    if (!previous) throw new Error("Report not loaded");
+    return statsFn({ data: previous });
+  }, enabled: !!previousReport && data?.showComparison !== false });
   const refresh = () => { void cache.invalidateQueries({ queryKey: ["mkt-report", reportId] }); void cache.invalidateQueries({ queryKey: ["mkt-drafts"] }); void cache.invalidateQueries({ queryKey: ["mkt-published"] }); };
-  const save = useMutation({ mutationFn: () => saveFn({ data: { id: reportId, currency, highlights, data: data! } }), onSuccess: () => { setDirty(false); toast.success("Draft saved"); refresh(); }, onError: e => toast.error(e.message) });
-  const publish = useMutation({ mutationFn: async () => { await saveFn({ data: { id: reportId, currency, highlights, data: data! } }); return publishFn({ data: { id: reportId, note } }); },
+  const save = useMutation({ mutationFn: () => { if (!data) throw new Error("Report not loaded"); return saveFn({ data: { id: reportId, currency, highlights, data } }); }, onSuccess: () => { setDirty(false); toast.success("Draft saved"); refresh(); }, onError: e => toast.error(e.message) });
+  const publish = useMutation({ mutationFn: async () => { if (!data) throw new Error("Report not loaded"); await saveFn({ data: { id: reportId, currency, highlights, data } }); return publishFn({ data: { id: reportId, note } }); },
     onSuccess: v => { setDirty(false); setPublishOpen(false); setNote(""); toast.success(`Published as version ${v.version}`); refresh(); }, onError: e => toast.error(e.message) });
   const del = useMutation({ mutationFn: () => deleteFn({ data: { id: reportId } }), onSuccess: () => { refresh(); navigate({ to: "/admin/performance" }); } });
   const edit = (fn: (d: ReportData) => ReportData) => { setData(d => d && fn(d)); setDirty(true); };
@@ -113,6 +122,10 @@ function Editor() {
         <section className="rounded-xl border border-border bg-card p-4"><div className="flex flex-wrap items-end gap-4">
           <div><p className="mb-1 text-xs font-medium">Reporting currency</p><Select value={currency} onValueChange={v => { setCurrency(v === "USD" ? "USD" : "CAD"); setDirty(true); }}><SelectTrigger className="w-32" aria-label="Currency"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="CAD">CAD</SelectItem><SelectItem value="USD">USD</SelectItem></SelectContent></Select></div>
           <p className="text-xs text-muted-foreground">All money in this report uses one currency. Values are not converted between CAD and USD.</p></div>
+          <div className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-4">
+            <label htmlFor="show-month-comparison" className="text-sm font-medium">Show vs last month comparison</label>
+            <Switch id="show-month-comparison" checked={data.showComparison !== false} onCheckedChange={showComparison => edit(d => ({ ...d, showComparison }))} />
+          </div>
           <p className="mb-1 mt-4 text-xs font-medium">Highlights & notes for Riverbend</p><Textarea value={highlights} onChange={e => { setHighlights(e.target.value); setDirty(true); }} placeholder="Key wins, changes, next steps…" />
         </section>
         <section className="rounded-xl border border-border bg-card p-4"><h2 className="font-semibold">Quote App (automatic)</h2>
@@ -125,7 +138,7 @@ function Editor() {
           {sec.key === "gads" && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold">Google Ads campaigns</h3><p className="mb-2 text-xs text-muted-foreground">Conversion breakdown should not add up to more than total conversions.</p><Campaigns google rows={data.googleCampaigns} metrics={GOOGLE_CAMPAIGN_METRICS} subLabel="Ad group / note (optional)" kindLabel="Campaign type" onChange={rows => edit(d => ({ ...d, googleCampaigns: rows }))} /></div>}
         </section>)}
       </TabsContent>
-      <TabsContent value="preview"><p className="mb-4 text-sm text-muted-foreground">This is how Riverbend will see the report once published.</p><MarketingReportView data={data} currency={currency} highlights={highlights} quoteStats={stats.data ?? null} /></TabsContent>
+      <TabsContent value="preview"><p className="mb-4 text-sm text-muted-foreground">This is how Riverbend will see the report once published.</p><MarketingReportView data={data} currency={currency} highlights={highlights} quoteStats={stats.data ?? null} prev={previousReport ? { data: normalizeReportData(previousReport.data), quoteStats: prevStats.data ?? null } : null} /></TabsContent>
       <TabsContent value="history">{!q.data?.versions.length ? <p className="text-sm text-muted-foreground">Not published yet.</p> :
         <ul className="divide-y divide-border rounded-xl border border-border bg-card">{q.data.versions.map(v => <li key={v.id} className="p-3 text-sm"><span className="font-medium">Version {v.version}</span> · {new Date(v.published_at).toLocaleString("en-CA")} · {v.published_by_email}{v.change_note && <p className="text-muted-foreground">{v.change_note}</p>}</li>)}</ul>}
         <p className="mt-2 text-xs text-muted-foreground">Every published version is kept permanently.</p></TabsContent>

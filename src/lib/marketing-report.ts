@@ -66,10 +66,10 @@ export const GOOGLE_CAMPAIGN_METRICS: MetricDef[] = [
   { key: "otherConv", label: "Other conv.", unit: "count" }];
 
 export interface CampaignRow { id: string; name: string; sub: string; kind: string; notes: string; resultType?: string; values: Record<string, MetricValue> }
-export interface ReportData { sections: Record<string, { values: Record<string, MetricValue>; notes: string }>; metaCampaigns: CampaignRow[]; googleCampaigns: CampaignRow[] }
+export interface ReportData { showComparison?: boolean; sections: Record<string, { values: Record<string, MetricValue>; notes: string }>; metaCampaigns: CampaignRow[]; googleCampaigns: CampaignRow[] }
 
 export function emptyReportData(): ReportData {
-  return { sections: Object.fromEntries(SECTIONS.map(s => [s.key, { values: {}, notes: "" }])), metaCampaigns: [], googleCampaigns: [] };
+  return { showComparison: true, sections: Object.fromEntries(SECTIONS.map(s => [s.key, { values: {}, notes: "" }])), metaCampaigns: [], googleCampaigns: [] };
 }
 
 /** Coerces stored JSON into a safe ReportData shape. */
@@ -77,6 +77,7 @@ export function normalizeReportData(raw: unknown): ReportData {
   const base = emptyReportData();
   if (!raw || typeof raw !== "object") return base;
   const r = raw as Partial<ReportData>;
+  base.showComparison = typeof r.showComparison === "boolean" ? r.showComparison : true;
   for (const s of SECTIONS) {
     const src = r.sections?.[s.key];
     if (src) base.sections[s.key] = { values: { ...(src.values ?? {}) }, notes: String(src.notes ?? "") };
@@ -152,3 +153,20 @@ export function momChange(cur: MetricValue | undefined, prev: MetricValue | unde
 
 export const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 export const periodLabel = (y: number, m: number) => `${MONTHS[m - 1]} ${y}`;
+
+/** The current month's setting controls comparisons, independently of other months. */
+export function comparisonReport<T>(data: ReportData, previous: T | null | undefined): T | null {
+  return data.showComparison === false ? null : previous ?? null;
+}
+
+/** Same lead and call sources as the report summary; missing quotes never become zero. */
+export function reportTrendValues(data: ReportData, stats: QuoteStats | null | undefined) {
+  const booking = data.sections["booking"]?.values["bookings"];
+  const contact = data.sections["contact"]?.values["inquiries"];
+  const spend = [data.sections["meta"]?.values["spend"], data.sections["gads"]?.values["spend"]].filter(isNum);
+  return {
+    leads: stats ? stats.submissions + (isNum(booking) ? booking : 0) + (isNum(contact) ? contact : 0) : null,
+    calls: callSummary(data).total,
+    spend: spend.length ? Math.round(spend.reduce((sum, value) => sum + value, 0) * 100) / 100 : null,
+  };
+}

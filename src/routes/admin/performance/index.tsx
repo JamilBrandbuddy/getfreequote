@@ -1,6 +1,6 @@
 import { AdminBackNav } from "@/components/admin/AdminBackNav";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { getAdminSession } from "@/lib/admin.functions";
 import { listPublishedReports, listReportDrafts, createReport, getQuoteStatsForMonth } from "@/lib/marketing-reports.functions";
-import { MONTHS, periodLabel, normalizeReportData, isNum, type ReportData } from "@/lib/marketing-report";
+import { MONTHS, periodLabel, normalizeReportData, reportTrendValues, type ReportData } from "@/lib/marketing-report";
+import { MarketingTrendCharts } from "@/components/admin/MarketingTrendCharts";
 import { MarketingReportView } from "@/components/admin/MarketingReportView";
 
 export const Route = createFileRoute("/admin/performance/")({
@@ -29,15 +30,6 @@ export const Route = createFileRoute("/admin/performance/")({
 const now = new Date();
 const YEARS = Array.from({ length: now.getFullYear() - 2023 }, (_, i) => now.getFullYear() - i);
 const prevPeriod = (y: number, m: number) => (m === 1 ? { y: y - 1, m: 12 } : { y, m: m - 1 });
-
-function Bars({ title, points, money }: { title: string; points: { label: string; v: number | null }[]; money?: boolean }) {
-  const max = Math.max(1, ...points.map(p => p.v ?? 0));
-  return <div className="rounded-xl border border-border bg-card p-4"><p className="text-sm font-semibold">{title}</p>
-    <div className="mt-3 flex h-32 items-end gap-2">{points.map(p => <div key={p.label} className="flex flex-1 flex-col items-center gap-1">
-      <span className="text-[10px] text-muted-foreground">{p.v === null ? "—" : money ? `$${Math.round(p.v)}` : p.v}</span>
-      <div className="w-full rounded-t bg-primary" style={{ height: `${p.v === null ? 0 : Math.max(2, (p.v / max) * 96)}px` }} />
-      <span className="text-[10px] text-muted-foreground">{p.label}</span></div>)}</div></div>;
-}
 
 function Performance() {
   const navigate = useNavigate();
@@ -62,9 +54,23 @@ function Performance() {
   const current = find(year, month);
   const prev = find(pp.y, pp.m);
   const draftForMonth = drafts.data?.find(r => r.period_year === year && r.period_month === month);
-  const trend = [...(published.data ?? [])].sort((a, b) => a.period_year - b.period_year || a.period_month - b.period_month).slice(-6);
-  const tv = (d: unknown, sec: string, k: string) => { const v = normalizeReportData(d).sections[sec]?.values[k]; return isNum(v) ? v : null; };
-  const label = (r: { period_year: number; period_month: number }) => `${MONTHS[r.period_month - 1]!.slice(0, 3)} ${String(r.period_year).slice(2)}`;
+  const periods = Array.from({ length: 6 }, (_, i) => {
+    const date = new Date(Date.UTC(year, month - 6 + i, 1));
+    const y = date.getUTCFullYear();
+    const m = date.getUTCMonth() + 1;
+    return { year: y, month: m, report: find(y, m), label: `${MONTHS[m - 1]?.slice(0, 3)} ${String(y).slice(2)}` };
+  });
+  const trendStats = useQueries({ queries: periods.map(period => ({
+    queryKey: ["mkt-stats", period.year, period.month],
+    queryFn: () => statsFn({ data: { year: period.year, month: period.month } }),
+    enabled: canView && !!period.report,
+  })) });
+  const chartCurrency = current?.currency ?? "CAD";
+  const points = periods.map((period, i) => {
+    if (!period.report) return { label: period.label, leads: null, calls: null, spend: null };
+    const values = reportTrendValues(normalizeReportData(period.report.data), trendStats[i]?.data);
+    return { label: period.label, ...values, spend: period.report.currency === chartCurrency ? values.spend : null };
+  });
 
   return <main className="min-h-screen bg-muted/40 px-4 py-8 sm:px-8"><div className="mx-auto max-w-[1380px]">
     <AdminBackNav />
@@ -93,11 +99,7 @@ function Performance() {
           <span className="ml-auto text-xs text-muted-foreground">Updated {new Date(r.updated_at).toLocaleString("en-CA")} {r.updated_by_email ? `by ${r.updated_by_email}` : ""}</span></li>)}</ul>}
       </section>}
 
-      {trend.length > 1 && <section className="mt-6"><h2 className="mb-3 text-lg font-semibold">Monthly trend (published reports)</h2><div className="grid gap-3 md:grid-cols-3">
-        <Bars title="Google Search clicks" points={trend.map(r => ({ label: label(r), v: tv(r.data, "gsc", "clicks") }))} />
-        <Bars title="Meta Ads spend" money points={trend.map(r => ({ label: label(r), v: tv(r.data, "meta", "spend") }))} />
-        <Bars title="Google Ads spend" money points={trend.map(r => ({ label: label(r), v: tv(r.data, "gads", "spend") }))} />
-      </div></section>}
+      <MarketingTrendCharts points={points} currency={chartCurrency} />
 
       <section className="mt-8">
         <div className="flex flex-wrap items-baseline gap-3"><h2 className="text-xl font-semibold">{periodLabel(year, month)} — published report</h2>
@@ -106,7 +108,7 @@ function Performance() {
           <div className="mt-4">{current.change_note && <p className="mb-4 text-sm"><span className="font-medium">Update note:</span> {current.change_note}</p>}
             <MarketingReportView data={normalizeReportData(current.data)} currency={current.currency} highlights={current.highlights} quoteStats={stats.data ?? null}
               prev={prev ? { data: normalizeReportData(prev.data) as ReportData, quoteStats: prevStats.data ?? null } : null} />
-            {!prev && <p className="mt-4 text-xs text-muted-foreground">No published report for {periodLabel(pp.y, pp.m)}, so month-over-month changes are not shown.</p>}</div>}
+            {normalizeReportData(current.data).showComparison !== false && !prev && <p className="mt-4 text-xs text-muted-foreground">No published report for {periodLabel(pp.y, pp.m)}, so month-over-month changes are not shown.</p>}</div>}
       </section>
     </>}
   </div></main>;

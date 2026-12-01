@@ -4,14 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import type { QuoteStats } from "./marketing-report";
 
-const metric = z.union([z.number().finite().min(0).max(1e10), z.literal("na"), z.null()]);
-const values = z.record(z.string().max(40), metric);
-const campaign = z.object({ id: z.string().max(60), name: z.string().trim().max(200), sub: z.string().max(200), kind: z.string().max(100), notes: z.string().max(2000), values });
-const reportData = z.object({
-  sections: z.record(z.string().max(40), z.object({ values, notes: z.string().max(4000) })),
-  metaCampaigns: z.array(campaign).max(100),
-  googleCampaigns: z.array(campaign).max(100),
-});
+import { reportDataSchema as reportData } from "./marketing-report.schema";
 
 async function roles(ctx: { supabase: any; userId: string }) {
   const { data, error } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId);

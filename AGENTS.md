@@ -19,3 +19,6 @@
 - Bulk email: send campaigns only via the separate marketing provider in campaigns.server.ts (MARKETING_RESEND_API_KEY), never the transactional app-email sender, so marketing cannot hurt quote-email deliverability; eligibility rules live in src/lib/email-campaign.ts.
 - Marketing reports: Marketing edits marketing_reports drafts; publishing goes only through public.publish_marketing_report, which snapshots immutable marketing_report_versions — Admin reads versions only, so drafts never reach the client view.
 - Derive report call summaries through the client-safe callSummary helper from monthly source fields; avoid summing campaign breakdowns again so preview and published totals agree.
+
+- Store per-month report display settings in report data and preserve them through validation and immutable publication so client reports never read draft preferences.
+- Build marketing trend values from the same monthly summary sources, with quote stats fetched per period; keep missing months as gaps and never combine currencies or campaign subtotals.
