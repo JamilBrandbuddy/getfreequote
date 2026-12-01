@@ -50,27 +50,29 @@ export function MarketingReportView({ data, currency, highlights, quoteStats, pr
   const website = [...SECTIONS.find(x => x.key === "contact")!.metrics.map(m => ({ m, k: "contact" })), ...SECTIONS.find(x => x.key === "booking")!.metrics.map(m => ({ m, k: "booking" }))];
   const hasWebsite = website.some(({ m, k }) => isNum(s(k)[m.key])) || data.sections["contact"]?.notes || data.sections["booking"]?.notes;
   return <div className="space-y-8">
-    <section className="rounded-2xl border-2 border-primary/40 bg-primary/10 p-6">
-      <p className="text-sm font-semibold uppercase tracking-wide text-primary">Total leads</p>
+    <div aria-label="Leads and calls summary" className={`grid overflow-hidden rounded-2xl border-2 border-primary/40 bg-primary/10 ${calls.total !== null ? "md:grid-cols-2" : "grid-cols-1"}`}>
+    <section aria-label="Total leads" className="min-w-0 p-5 sm:p-6">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-primary">Total leads</h2>
       <p className="mt-1 text-5xl font-bold">{quoteStats ? totalLeads : "…"}</p>
       {prevTotal !== undefined && <Change cur={totalLeads} prev={prevTotal} />}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-3"><p className="text-xs text-muted-foreground">Quote submissions</p><p className="text-xl font-semibold">{quoteLeads}</p></div>
-        <div className="rounded-xl border border-border bg-card p-3"><p className="text-xs text-muted-foreground">Appointment bookings</p><p className="text-xl font-semibold">{bookingLeads}</p></div>
-        {contactLeads > 0 && <div className="rounded-xl border border-border bg-card p-3"><p className="text-xs text-muted-foreground">Contact inquiries</p><p className="text-xl font-semibold">{contactLeads}</p></div>}
+      <div className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
+        <div className="min-w-0"><p className="text-xs text-muted-foreground">Quote submissions</p><p className="mt-1 text-xl font-semibold">{quoteLeads}</p></div>
+        <div className="min-w-0"><p className="text-xs text-muted-foreground">Appointment bookings</p><p className="mt-1 text-xl font-semibold">{bookingLeads}</p></div>
+        {contactLeads > 0 && <div className="min-w-0"><p className="text-xs text-muted-foreground">Contact inquiries</p><p className="mt-1 text-xl font-semibold">{contactLeads}</p></div>}
       </div>
     </section>
-    {calls.total !== null && <section aria-label="Total calls" className="rounded-2xl border-2 border-primary/40 bg-primary/10 p-6">
+    {calls.total !== null && <section aria-label="Total calls" className="min-w-0 border-t border-border p-5 sm:p-6 md:border-l md:border-t-0">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-primary">Total calls</h2>
       <p className="mt-1 text-5xl font-bold">{formatMetric(calls.total, "count")}</p>
       {prevCalls !== null && <Change cur={calls.total} prev={prevCalls} />}
-      <div className="mt-4 grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
         {calls.sources.map(source => <div key={source.key} className="min-w-0">
           <p className="text-xs text-muted-foreground">{source.label}</p>
           <p className="mt-1 text-xl font-semibold">{formatMetric(source.value, "count")}</p>
         </div>)}
       </div>
     </section>}
+    </div>
     {highlights.trim() && <section className="rounded-xl border border-primary/30 bg-primary/5 p-5"><h2 className="font-semibold">Highlights & notes</h2><p className="mt-2 whitespace-pre-wrap text-sm">{highlights}</p></section>}
 
     <section><h2 className="text-lg font-semibold">Quote App performance</h2><p className="text-xs text-muted-foreground">Calculated automatically from submitted quotes (Regina time). Conversion rate = verified converted ÷ valid non-spam quotes.</p>
