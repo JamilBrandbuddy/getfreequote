@@ -46,7 +46,9 @@ export const SECTIONS: SectionDef[] = [
     { key: "impressions", label: "Total impressions", unit: "count" },
     { key: "clicks", label: "Total clicks", unit: "count" },
     { key: "conversions", label: "Total conversions", unit: "count" },
-    { key: "calls", label: "Total calls", unit: "count" }] },
+    { key: "conversionPerClick", label: "Conversion per click", unit: "percent" },
+    { key: "calls", label: "Total calls", unit: "count" },
+    { key: "costPerCall", label: "Cost per call", unit: "money" }] },
 ];
 
 export const META_CAMPAIGN_METRICS: MetricDef[] = [

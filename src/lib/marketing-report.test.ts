@@ -1,9 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { sumRows, googleDerived, breakdownIssue, quoteConversionRate, formatMetric, momChange, normalizeReportData, filledColumns, META_CAMPAIGN_METRICS, type CampaignRow } from "./marketing-report";
+import { sumRows, googleDerived, breakdownIssue, quoteConversionRate, formatMetric, momChange, normalizeReportData, filledColumns, META_CAMPAIGN_METRICS, SECTIONS, type CampaignRow } from "./marketing-report";
 
 const row = (values: CampaignRow["values"]): CampaignRow => ({ id: "x", name: "c", sub: "", kind: "", notes: "", values });
 
 describe("marketing report", () => {
+  it("stores entered Google conversion per click in percentage points without multiplying it", () => {
+    const data = normalizeReportData({ sections: { gads: { values: { conversionPerClick: 5 }, notes: "" } } });
+    const metric = SECTIONS.find(s => s.key === "gads")?.metrics.find(m => m.key === "conversionPerClick");
+    expect(metric?.unit).toBe("percent");
+    expect(data.sections["gads"]?.values["conversionPerClick"]).toBe(5);
+  });
+  it("preserves manually entered Google cost per call as a money metric", () => {
+    const data = normalizeReportData({ sections: { gads: { values: { costPerCall: 15.5 }, notes: "" } } });
+    expect(SECTIONS.find(s => s.key === "gads")?.metrics.find(m => m.key === "costPerCall")?.unit).toBe("money");
+    expect(data.sections["gads"]?.values["costPerCall"]).toBe(15.5);
+  });
   it("sums campaign totals across multiple rows, ignoring missing and N/A", () => {
     expect(sumRows([row({ spend: 100.5 }), row({ spend: 49.5 }), row({ spend: "na" }), row({})], "spend")).toBe(150);
   });
