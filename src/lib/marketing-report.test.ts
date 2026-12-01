@@ -1,9 +1,29 @@
 import { describe, it, expect } from "vitest";
-import { sumRows, googleDerived, breakdownIssue, quoteConversionRate, formatMetric, momChange, normalizeReportData, filledColumns, META_CAMPAIGN_METRICS, SECTIONS, type CampaignRow } from "./marketing-report";
+import { sumRows, googleDerived, breakdownIssue, quoteConversionRate, formatMetric, momChange, normalizeReportData, filledColumns, callSummary, META_CAMPAIGN_METRICS, SECTIONS, type CampaignRow } from "./marketing-report";
 
 const row = (values: CampaignRow["values"]): CampaignRow => ({ id: "x", name: "c", sub: "", kind: "", notes: "", values });
 
 describe("marketing report", () => {
+  it("adds website, Business Profile and Google Ads calls only once", () => {
+    const data = normalizeReportData({ sections: {
+      calls: { values: { tracked: 12, qualified: 7 } },
+      gbp: { values: { calls: 8 } },
+      gads: { values: { calls: 5 } },
+      meta: { values: { calls: 100 } },
+    }, googleCampaigns: [row({ phoneConv: 5 })] });
+    expect(callSummary(data)).toEqual({ total: 25, sources: [
+      { key: "website", label: "Website phone calls", value: 12 },
+      { key: "gbp", label: "Google Business Profile calls", value: 8 },
+      { key: "googleAds", label: "Google Ads calls", value: 5 },
+    ] });
+  });
+  it("excludes unentered call sources but keeps explicitly entered zero", () => {
+    const data = normalizeReportData({ sections: {
+      calls: { values: { tracked: 0 } }, gbp: { values: { calls: "na" } }, gads: { values: { calls: null } },
+    } });
+    expect(callSummary(data)).toEqual({ total: 0, sources: [{ key: "website", label: "Website phone calls", value: 0 }] });
+    expect(callSummary(normalizeReportData(null))).toEqual({ total: null, sources: [] });
+  });
   it("stores entered Google conversion per click in percentage points without multiplying it", () => {
     const data = normalizeReportData({ sections: { gads: { values: { conversionPerClick: 5 }, notes: "" } } });
     const metric = SECTIONS.find(s => s.key === "gads")?.metrics.find(m => m.key === "conversionPerClick");

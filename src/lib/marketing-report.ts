@@ -88,6 +88,16 @@ export function normalizeReportData(raw: unknown): ReportData {
 
 export const isNum = (v: MetricValue | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
+/** Uses monthly source totals once, without re-counting campaign or qualified-call breakdowns. */
+export function callSummary(data: ReportData) {
+  const sources = [
+    { key: "website", label: "Website phone calls", value: data.sections["calls"]?.values["tracked"] },
+    { key: "gbp", label: "Google Business Profile calls", value: data.sections["gbp"]?.values["calls"] },
+    { key: "googleAds", label: "Google Ads calls", value: data.sections["gads"]?.values["calls"] },
+  ].flatMap(source => isNum(source.value) ? [{ ...source, value: source.value }] : []);
+  return { sources, total: sources.length ? sources.reduce((total, source) => total + source.value, 0) : null };
+}
+
 /** Sums a metric across campaign rows. Returns null when no row has a number. */
 export function sumRows(rows: CampaignRow[], key: string): number | null {
   const nums = rows.map(r => r.values[key]).filter(isNum);
